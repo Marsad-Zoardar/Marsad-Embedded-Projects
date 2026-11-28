@@ -1,6 +1,6 @@
-Experiment 12C — Periodic UART Producer and FIFO Overflow
+# Experiment 12C — Periodic UART Producer and FIFO Overflow
 
-1. Objective
+## 1. Objective
 
 Integrate our Experiment 12B circular UART FIFO into the existing cooperative scheduler.
 
@@ -16,7 +16,7 @@ Whether UART transmission can occur independently of the producing task.
 
 What happens when the producer generates data but the UART service is disabled.
 
-2. Hypothesis
+## 2. Hypothesis
 
 The communication task is expected to attempt to enqueue one character, 'A', into the circular UART buffer every 200 ms using UART_TX_Push(). When UART_TX_Service() executes independently within the main scheduler loop, the queued characters should be transmitted through USART2 and displayed continuously on PuTTY.
 
@@ -26,27 +26,27 @@ In Test 2, when UART_TX_Service() is disabled while the periodic producer remain
 
 
 
-3. Hardware-Software Setup
+## 3. Hardware-Software Setup
 
 Component | Configuration
 |----|----|
-Microcontroller | STM32F446RE
-Development board | STM32 NUCLEO-F446RE
-UART peripheral | USART2
-TX pin | PA2, Alternate Function 7
-Baud rate | 115200
-Frame configuration | 8 data bits, no parity, 1 stop bit (8N1)
-Serial terminal | PuTTY via ST-LINK Virtual COM Port
-Development environment | STM32CubeIDE
-Programming method | Bare-metal C, direct register access
-Compiler optimization | Initially -O2; changed to -O0 for debugging
-FIFO capacity | 16 bytes
-Communication task period | 200 ms.
+|Microcontroller | STM32F446RE
+|Development board | STM32 NUCLEO-F446RE
+|UART peripheral | USART2
+|TX pin | PA2, Alternate Function 7
+|Baud rate | 115200
+|Frame configuration | 8 data bits, no parity, 1 stop bit (8N1)
+|Serial terminal | PuTTY via ST-LINK Virtual COM Port
+|Development environment | STM32CubeIDE
+|Programming method | Bare-metal C, direct register access
+|Compiler optimization | Initially -O2; changed to -O0 for debugging
+|FIFO capacity | 16 bytes
+|Communication task period | 200 ms.
 
 
-4. Implementation & Expected Behavior
+## 4. Implementation & Expected Behavior
 
-Test 1 — Normal UART operation
+### 4.1. Test 1 — Normal UART operation
 
 Enable the periodic producer and the UART service.
 
@@ -64,7 +64,7 @@ uartDroppedBytes should remain zero under normal conditions.
 
 Use USART2, 115200 baud, with your previously verified serial configuration.
 
-Test 2 — FIFO overflow with UART servicing disabled
+### 4.2. Test 2 — FIFO overflow with UART servicing disabled
 
 Keep the producer enabled, but disable the UART service.
 
@@ -80,91 +80,77 @@ uartDroppedBytes increases by one for each rejected insertion.
 
 
 
-5. Test Procedure
+## 5. Test Procedure
 
 Evidence: Here are the results from our tests
 
-Test 1:
+### 5.1. Test 1:
 ```C
-253 #if EXPERIMENT_12C_TEST1
+#if EXPERIMENT_12C_TEST1
 
-254	UartTxBuffer txBuffer = {0};
+	UartTxBuffer txBuffer = {0};
 
-255	volatile uint32_t uartDroppedBytes = 0u;
+	volatile uint32_t uartDroppedBytes = 0u;
 
-256 #endif
+ #endif
 ```
 
 ```C
-435 #if EXPERIMENT_12C_TEST1
+#if EXPERIMENT_12C_TEST1
 
-436
-
-437				if(!UART_TX_Push(&txBuffer, 'A')){
-
-438					uartDroppedBytes++;
-
-439				}
-
-440 #endif
+		if(!UART_TX_Push(&txBuffer, 'A')){
+			uartDroppedBytes++;
+    	}
+#endif
 ```
 ```C
-490 #if EXPERIMENT_12C_TEST1
+#if EXPERIMENT_12C_TEST1
+		//Transmit the enqueued character 'A'
+		UART_TX_Service(&txBuffer);
 
-491		//Transmit the enqueued character 'A'
-
-492		UART_TX_Service(&txBuffer);
-
-493 #endif
+#endif
 ```
 
 
 
 
-Test 2:
+### 5.2. Test 2:
 ```C
-253 #if EXPERIMENT_12C_TEST2
+#if EXPERIMENT_12C_TEST2
+	UartTxBuffer txBuffer = {0};
+	volatile uint32_t uartDroppedBytes = 0u;
 
-254	UartTxBuffer txBuffer = {0};
-
-255	volatile uint32_t uartDroppedBytes = 0u;
-
-256 #endif
+#endif
 ```
 
 ```C
-435 #if EXPERIMENT_12C_TEST2
+#if EXPERIMENT_12C_TEST2
+		if(!UART_TX_Push(&txBuffer, 'A')){
+			uartDroppedBytes++;
+		}
 
-436
-
-437				if(!UART_TX_Push(&txBuffer, 'A')){
-
-438					uartDroppedBytes++;
-
-439				}
-
-440 #endif
+#endif
 ```
 
-6. Results
+## 6. Results
 
-Test 1 — Normal UART Operation
+### 6.1. Test 1 — Normal UART Operation
 
 Test 1 initializes the FIFO, enables the periodic producer and UART service, then captures PuTTY and debugger results. Test 2 starts with an empty FIFO, enables the producer, disables the service, and captures the overflow state. The program was executed for approximately 43 seconds before the debugger values were inspected. The PuTTY terminal displayed a continuous sequence of 'A' characters, confirming successful transmission through USART2.
 
 The debugger reported the following FIFO state:
 
-Variable | Observed Value
+|Variable | Observed Value
 
 |----|----|
 
-txBuffer.head | 8
+|txBuffer.head | 8
 
-txBuffer.tail | 8
+|txBuffer.tail | 8
 
-txBuffer.count | 0
+|txBuffer.count | 0
 
-uartDroppedBytes | 0
+|uartDroppedBytes | 0
 
 The head index identifies the next insertion position, while the tail index identifies the next character to be removed from the FIFO. Both indices advance after successful operations and wrap around when they reach the end of the 16-byte buffer.
 
@@ -172,7 +158,7 @@ The matching head and tail values, together with count = 0, indicate that the FI
 
 The continuous UART output and absence of dropped bytes indicate that the UART service was able to keep up with the periodic producer during the observed test.
 
-Test 2 — FIFO Overflow Protection
+### 6.2. Test 2 — FIFO Overflow Protection
 
 The UART service was disabled while the communication task continued attempting to enqueue one 'A' character every 200 ms.
 
@@ -186,17 +172,16 @@ Because the FIFO capacity is 16 bytes, the first 16 insertions were expected to 
 
 The debugger reported:
 
-Variable | Observed Value
-
+|Variable | Observed Value
 |----|----|
 
-txBuffer.head | 0
+|txBuffer.head | 0
 
-txBuffer.tail | 0
+|txBuffer.tail | 0
 
-txBuffer.count | 16
+|txBuffer.count | 16
 
-uartDroppedBytes | 5
+|uartDroppedBytes | 5
 
 These observations match the predicted behavior.
 
@@ -206,7 +191,7 @@ The buffer reached its maximum capacity of 16 characters. Each subsequent failed
 
 The results demonstrate that the FIFO correctly rejects additional data when full and records the number of rejected insertions without overwriting queued characters.
 
-7. Technical Analysis
+## 7. Technical Analysis
 
 Experiment 12C demonstrates the importance of separating data production from hardware transmission in a cooperative embedded scheduler.
 
@@ -224,7 +209,7 @@ From a real-time systems perspective, the experiment illustrates that nonblockin
 
 Although this experiment verifies FIFO saturation behavior and dropped-byte accounting, further measurements would be required to determine how UART servicing affects CPU utilization, scheduler jitter, and task deadline compliance.
 
-8. Limitations
+## 8. Limitations
 
 The current experiment used a fixed communication-task period of 200 ms, single-byte messages, and one UART interface. Therefore, the results are limited to this specific operating configuration.
 
@@ -232,7 +217,7 @@ The tests did not directly measure CPU utilization, scheduling jitter, worst-cas
 
 Future experiments could evaluate different producer periods, message lengths, buffer capacities, and UART transmission strategies to determine their effects on data loss, scheduling performance, and communication reliability.
 
-9. Conclusion
+## 9. Conclusion
 
 Experiment 12C successfully demonstrated the integration of a periodic UART producer and a nonblocking transmission service into a cooperative scheduler.
 
